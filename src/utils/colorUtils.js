@@ -78,3 +78,43 @@ export const hsvToRgb = (h, s, v) => {
 export const isValidHex = (hex) => {
     return /^#([A-Fa-f0-9]{3}){1,2}$/.test(hex);
 };
+
+// WCAG relative luminance (0 = black, 1 = white)
+export const getRelativeLuminance = (color) => {
+    if (!color || typeof color !== 'string') return 0;
+    const hexMatch = color.match(/#([A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})\b/);
+    if (!hexMatch) return 0;
+    const { r, g, b } = hexToRgb(hexMatch[0]);
+    const [rs, gs, bs] = [r, g, b].map((c) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+};
+
+export const isLightColor = (color, threshold = 0.42) => {
+    if (!color || typeof color !== 'string') return false;
+    const hexMatches = color.match(/#([A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})\b/g);
+    if (!hexMatches || hexMatches.length === 0) return false;
+    const avgLuminance =
+        hexMatches.reduce((sum, h) => sum + getRelativeLuminance(h), 0) / hexMatches.length;
+    return avgLuminance > threshold;
+};
+
+export const getContrastTextColor = (bgColor, lightColor = '#ffffff', darkColor = '#0f172a') => {
+    return isLightColor(bgColor) ? darkColor : lightColor;
+};
+
+export const isThemeLight = (theme) => {
+    if (!theme) return false;
+    const style = theme.wallpaperStyle || 'fill';
+    if (style === 'fill') return isLightColor(theme.bg);
+    if (style === 'gradient') {
+        const lum1 = getRelativeLuminance(theme.gradientColor1 || '#FF512F');
+        const lum2 = getRelativeLuminance(theme.gradientColor2 || '#DD2476');
+        return (lum1 + lum2) / 2 > 0.42;
+    }
+    if (style === 'blur') return isLightColor(theme.blurColor);
+    if (style === 'pattern') return isLightColor(theme.patternBackgroundColor);
+    return isLightColor(theme.bg);
+};

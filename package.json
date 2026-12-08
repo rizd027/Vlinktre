@@ -10,7 +10,7 @@
     "sync": "node scripts/sync.js"
   },
   "keywords": [],
-  "author": "",
+  "author": "rizddf",
   "license": "ISC",
   "type": "module",
   "dependencies": {

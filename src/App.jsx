@@ -1,19 +1,28 @@
-import React, { useState, useEffect, useRef, useDeferredValue, memo, useCallback, useTransition } from 'react';
+import React, { useState, useEffect, useRef, useDeferredValue, memo, useCallback, useTransition, lazy, Suspense } from 'react';
 import { motion, Reorder, useDragControls } from 'framer-motion';
 import PreviewSection from './components/PreviewSection';
-import ExportModal from './components/ExportModal';
 import TikTok from './components/TikTok';
 import { LAYOUT_OPTIONS, SIDEBAR_ITEMS, FONTS, THEMES, PLATFORMS, ANIMATION_OPTIONS } from './data/constants';
 
-// Appearance Sub-components
-import HeaderSettings from './components/Appearance/HeaderSettings';
-import ThemeSettings from './components/Appearance/ThemeSettings';
-import WallpaperSettings from './components/Appearance/WallpaperSettings';
-import ButtonSettings from './components/Appearance/ButtonSettings';
-import FooterSettings from './components/Appearance/FooterSettings';
-import SocialSettings from './components/Appearance/SocialSettings';
-import BackgroundAudioSettings from './components/Appearance/BackgroundAudioSettings';
-import FrameBoxSettings from './components/Appearance/FrameBoxSettings';
+// Lazy-loaded heavy components for smaller initial bundle & faster startup
+const ExportModal = lazy(() => import('./components/ExportModal'));
+const HeaderSettings = lazy(() => import('./components/Appearance/HeaderSettings'));
+const ThemeSettings = lazy(() => import('./components/Appearance/ThemeSettings'));
+const WallpaperSettings = lazy(() => import('./components/Appearance/WallpaperSettings'));
+const ButtonSettings = lazy(() => import('./components/Appearance/ButtonSettings'));
+const FooterSettings = lazy(() => import('./components/Appearance/FooterSettings'));
+const SocialSettings = lazy(() => import('./components/Appearance/SocialSettings'));
+const BackgroundAudioSettings = lazy(() => import('./components/Appearance/BackgroundAudioSettings'));
+const FrameBoxSettings = lazy(() => import('./components/Appearance/FrameBoxSettings'));
+
+function safeParseStorage(key, fallback) {
+    try {
+        const saved = localStorage.getItem(key);
+        return saved ? JSON.parse(saved) : fallback;
+    } catch {
+        return fallback;
+    }
+}
 import {
     PanelLeft, Palette, Settings, LogOut, ExternalLink,
     Plus, Search, Github, Twitter, Instagram, Youtube, Linkedin,
@@ -280,8 +289,10 @@ const ReorderLinkItem = memo(({
                         {/* Title and URL Inputs */}
                         <div className="flex-1 flex items-start gap-4">
                             {/* Thumbnail Preview */}
-                            <div
+                            <button
+                                type="button"
                                 onClick={() => openLinkModal(link.id, 'thumbnail')}
+                                aria-label="Change link thumbnail"
                                 className="w-12 h-12 rounded-lg bg-white/5 border border-white/5 flex items-center justify-center shrink-0 cursor-pointer hover:bg-white/10 transition-all overflow-hidden group/thumb"
                             >
                                 {link.thumbnail ? (
@@ -294,7 +305,7 @@ const ReorderLinkItem = memo(({
                                 ) : (
                                     <Image size={20} className="text-white/40 group-hover/thumb:text-white/60 transition-colors" />
                                 )}
-                            </div>
+                            </button>
 
                             <div className="flex-1 flex flex-col gap-1">
                                 {/* Title Row */}
@@ -328,12 +339,18 @@ const ReorderLinkItem = memo(({
                         {/* Top Right Controls: Share + Toggle */}
                         <div className="flex items-center gap-3">
                             <button
+                                type="button"
                                 onClick={() => openLinkModal(link.id, 'share')}
-                                className="text-white/60 hover:text-white"
+                                aria-label={`Share ${link.title || 'link'}`}
+                                className="text-white/60 hover:text-white p-1 rounded-lg transition-colors"
                             >
                                 <Share2 size={16} />
                             </button>
                             <button
+                                type="button"
+                                role="switch"
+                                aria-checked={link.active}
+                                aria-label={`Toggle ${link.title || 'link'} visibility`}
                                 onClick={() => updateLink(link.id, 'active', !link.active)}
                                 className={`w-11 h-6 rounded-full relative transition-colors duration-300 ease-in-out ${link.active ? 'bg-green-500' : 'bg-white/10 hover:bg-white/20'
                                     }`}
@@ -361,7 +378,7 @@ const ReorderLinkItem = memo(({
                                 </button>
 
                                 {activeLinkLayoutDropdown === link.id && (
-                                    <div className="absolute bottom-[calc(100%+12px)] left-0 w-[420px] p-6 rounded-[2rem] bg-[#121212] border border-white/10 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.8)] z-50">
+                                    <div className="absolute bottom-[calc(100%+12px)] left-0 w-[min(420px,calc(100vw-3rem))] p-6 rounded-[2rem] bg-[#121212] border border-white/10 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.8)] z-50">
                                         <h4 className="text-sm font-medium text-white/60 mb-5 px-1">Choose a layout for your link</h4>
 
                                         <div className="flex flex-col gap-3 mb-6">
@@ -424,7 +441,9 @@ const ReorderLinkItem = memo(({
                         </div>
 
                         <button
+                            type="button"
                             onClick={() => openLinkModal(link.id, 'delete')}
+                            aria-label={`Delete ${link.title || 'link'}`}
                             className="p-2 rounded-lg text-white/60 hover:text-red-400 hover:bg-white/5"
                         >
                             <Trash2 size={16} />
@@ -437,30 +456,23 @@ const ReorderLinkItem = memo(({
 });
 
 function App() {
-    const [links, setLinks] = useState(() => {
-        const saved = localStorage.getItem('vlinktree_links');
-        return saved ? JSON.parse(saved) : [
-            { id: 1, title: 'Instagram', url: 'https://instagram.com/', active: true }
-        ];
-    });
+    const [links, setLinks] = useState(() => safeParseStorage('vlinktree_links', [
+        { id: 1, title: 'Instagram', url: 'https://instagram.com/', active: true }
+    ]));
 
-    const [profile, setProfile] = useState(() => {
-        const saved = localStorage.getItem('vlinktree_profile');
-        return saved ? JSON.parse(saved) : {
-            username: 'Your Username',
-            bio: 'Your Bio',
-            avatar: null, // Default to null for icon
-            headerLayout: 'classic',
-            heroModel: 'joined',
-            headerSize: 'small',
-            showAvatar: true,
-            showTitle: true,
-            showBio: true
-        };
-    });
+    const [profile, setProfile] = useState(() => safeParseStorage('vlinktree_profile', {
+        username: 'Your Username',
+        bio: 'Your Bio',
+        avatar: null, // Default to null for icon
+        headerLayout: 'classic',
+        heroModel: 'joined',
+        headerSize: 'small',
+        showAvatar: true,
+        showTitle: true,
+        showBio: true
+    }));
 
     const [theme, setTheme] = useState(() => {
-        const saved = localStorage.getItem('vlinktree_theme');
         const defaultTheme = {
             bg: 'linear-gradient(135deg, #FF512F 0%, #DD2476 100%)',
             wallpaperStyle: 'gradient',
@@ -595,24 +607,18 @@ function App() {
             frameEffect: 'none',
             frameEffectColor: '#a855f7',
         };
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            return { ...defaultTheme, ...parsed };
-        }
-        return defaultTheme;
+        const parsed = safeParseStorage('vlinktree_theme', null);
+        return parsed ? { ...defaultTheme, ...parsed } : defaultTheme;
     });
 
-    const [socials, setSocials] = useState(() => {
-        const saved = localStorage.getItem('vlinktree_socials');
-        return saved ? JSON.parse(saved) : [
-            { platform: 'instagram', url: 'https://instagram.com/' },
-            { platform: 'twitter', url: '' },
-            { platform: 'youtube', url: '' },
-            { platform: 'github', url: '' },
-            { platform: 'linkedin', url: '' },
-            { platform: 'mail', url: '' }
-        ];
-    });
+    const [socials, setSocials] = useState(() => safeParseStorage('vlinktree_socials', [
+        { platform: 'instagram', url: 'https://instagram.com/' },
+        { platform: 'twitter', url: '' },
+        { platform: 'youtube', url: '' },
+        { platform: 'github', url: '' },
+        { platform: 'linkedin', url: '' },
+        { platform: 'mail', url: '' }
+    ]));
 
     const [layoutType, setLayoutType] = useState('stack');
     const [previewDevice, setPreviewDevice] = useState('mobile');
@@ -692,18 +698,22 @@ function App() {
                 <div className="flex items-center gap-3">
                     {activeTab === 'appearance' && !isMobilePreview ? (
                         <button
+                            type="button"
                             onClick={() => setActiveTab('links')}
+                            aria-label="Back to links"
                             className="p-2 -ml-2 text-white/60 hover:text-white"
                         >
                             <ChevronLeft size={24} className="text-purple-500" />
                         </button>
                     ) : (
                         <button
+                            type="button"
                             onClick={() => {
                                 setActiveTab('links');
                                 setIsMobilePreview(false);
                                 setIsEditorHidden(false);
                             }}
+                            aria-label="Go to links editor"
                             className="w-10 h-10 rounded-xl bg-linear-to-br from-purple-500 to-indigo-600 flex items-center justify-center font-black text-xl shadow-lg shadow-purple-500/20 active:scale-95 transition-all"
                         >
                             V
@@ -748,9 +758,11 @@ function App() {
                 ${isEditorHidden ? 'md:w-0 md:opacity-0 md:-translate-x-full md:pointer-events-none' : 'md:w-24 md:opacity-100 md:translate-x-0 translate-y-0 opacity-100'}`}
             >
                 <button
+                    type="button"
                     onClick={() => setIsEditorHidden(!isEditorHidden)}
                     className="hidden md:flex w-12 h-12 rounded-2xl bg-linear-to-br from-purple-500 to-indigo-600 items-center justify-center font-black text-2xl shadow-xl shadow-purple-500/20 hover:scale-110 active:scale-95 transition-all cursor-pointer shrink-0 group relative"
                     title="Hide Editor"
+                    aria-label="Hide Editor"
                 >
                     <span>V</span>
                     <PanelLeft size={20} className="absolute transition-all opacity-0 group-hover:opacity-100" />
@@ -803,10 +815,12 @@ function App() {
 
             {/* Premium Floating Toggle - Always accessible but subtle when editor is hidden */}
             <button
+                type="button"
                 onClick={() => setIsEditorHidden(!isEditorHidden)}
                 className={`fixed top-6 left-6 w-12 h-12 rounded-2xl bg-linear-to-br from-purple-500/80 to-indigo-600/80 backdrop-blur-md items-center justify-center text-white shadow-2xl shadow-purple-500/20 hover:scale-110 active:scale-95 transition-all cursor-pointer z-100 md:flex hidden
                     ${isEditorHidden ? 'opacity-100 scale-100' : 'opacity-0 scale-0 pointer-events-none'}`}
                 title="Show Editor"
+                aria-label="Show Editor"
             >
                 <PanelLeft size={20} />
             </button>
@@ -822,7 +836,9 @@ function App() {
                     <div className="flex items-center gap-4">
                         {activeTab === 'appearance' && (
                             <button
+                                type="button"
                                 onClick={() => setActiveTab('links')}
+                                aria-label="Back to links"
                                 className="p-2 -ml-2 text-white/60 hover:text-white transition-colors"
                             >
                                 <ChevronLeft size={24} className="text-purple-500" />
@@ -870,16 +886,20 @@ function App() {
                 />
             </div>
 
-            <ExportModal
-                isOpen={isExportModalOpen}
-                onClose={() => setIsExportModalOpen(false)}
-                profile={deferredProfile}
-                links={deferredLinks}
-                socials={deferredSocials}
-                theme={deferredTheme}
-                layoutType={deferredLayoutType}
-                previewDevice={previewDevice}
-            />
+            {isExportModalOpen && (
+                <Suspense fallback={null}>
+                    <ExportModal
+                        isOpen={isExportModalOpen}
+                        onClose={() => setIsExportModalOpen(false)}
+                        profile={deferredProfile}
+                        links={deferredLinks}
+                        socials={deferredSocials}
+                        theme={deferredTheme}
+                        layoutType={deferredLayoutType}
+                        previewDevice={previewDevice}
+                    />
+                </Suspense>
+            )}
         </div>
     );
 }
@@ -887,8 +907,10 @@ function App() {
 function NavItem({ icon, active, onClick, label, className = "" }) {
     return (
         <button
+            type="button"
             onClick={onClick}
-            className={`group relative flex-1 md:flex-none flex flex-col items-center justify-center gap-1 transition-all duration-300 h-full md:h-auto md:py-4 md:w-full ${active ? 'text-purple-500' : 'text-white/60 hover:text-white/60'} ${className}`}
+            aria-current={active ? 'page' : undefined}
+            className={`group relative flex-1 md:flex-none flex flex-col items-center justify-center gap-1 transition-all duration-300 h-full md:h-auto md:py-4 md:w-full ${active ? 'text-purple-400' : 'text-white/60 hover:text-white'} ${className}`}
         >
             <div className={`px-6 py-2 rounded-2xl transition-all duration-500 relative flex items-center justify-center
                 ${active && 'border border-purple-500/50 bg-purple-500/5 shadow-[0_0_20px_rgba(168,85,247,0.15)]'}
@@ -1292,13 +1314,28 @@ const TitleBioModal = memo(function TitleBioModal({ isOpen, onClose, profile, se
 
 
 const LinkActionModal = memo(function LinkActionModal({ isOpen, onClose, title, children, dark = true }) {
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, onClose]);
+
     if (!isOpen) return null;
     return (
-        <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200" onClick={onClose}>
+        <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200"
+            onClick={onClose}
+        >
             <div className={`w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl flex flex-col animate-in zoom-in-95 duration-200 border ${dark ? 'bg-[#0a0a0a] border-white/10' : 'bg-white border-transparent'}`} onClick={e => e.stopPropagation()}>
                 <div className="px-8 pt-8 pb-2 flex items-center justify-between">
                     <h2 className={`text-[11px] font-black uppercase tracking-[0.2em] ${dark ? 'text-white/50' : 'text-gray-400'}`}>{title}</h2>
-                    <button onClick={onClose} className={`p-2.5 rounded-xl transition-all ${dark ? 'hover:bg-white/5 text-white/50 hover:text-white' : 'hover:bg-gray-100 text-gray-500'}`}>
+                    <button type="button" onClick={onClose} aria-label="Close dialog" className={`p-2.5 rounded-xl transition-all ${dark ? 'hover:bg-white/5 text-white/50 hover:text-white' : 'hover:bg-gray-100 text-gray-500'}`}>
                         <X size={18} />
                     </button>
                 </div>
@@ -1670,8 +1707,10 @@ const LinkEditor = memo(function LinkEditor({ links, setLinks, layoutType, setLa
             {/* Header Section */}
             <header className="p-4 md:p-8 rounded-3xl bg-white/5 border border-white/5 flex flex-col gap-4 md:gap-6">
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 md:gap-6 text-center sm:text-left">
-                    <div
+                    <button
+                        type="button"
                         onClick={() => setProfileModalOpen(true)}
+                        aria-label="Edit profile image"
                         className="w-20 h-20 rounded-full overflow-hidden border-2 border-white/10 shrink-0 cursor-pointer hover:opacity-80 transition-opacity ring-4 ring-purple-500/20 flex items-center justify-center bg-white/5"
                     >
                         {profile?.avatar ? (
@@ -1694,15 +1733,17 @@ const LinkEditor = memo(function LinkEditor({ links, setLinks, layoutType, setLa
                         ) : (
                             <User size={32} className="text-white/40 hidden" />
                         )}
-                    </div>
+                    </button>
                     <div className="flex flex-col gap-2 pt-2 flex-1">
-                        <div
+                        <button
+                            type="button"
                             onClick={() => setTitleBioModalOpen(true)}
-                            className="cursor-pointer hover:opacity-80 transition-opacity group"
+                            aria-label="Edit profile title and bio"
+                            className="cursor-pointer hover:opacity-80 transition-opacity group text-left"
                         >
                             <h2 className="text-2xl font-black text-white group-hover:text-purple-400 transition-colors tracking-tight">{profile?.username}</h2>
                             <p className="text-base text-white/60 font-medium leading-relaxed max-w-xl">{profile?.bio}</p>
-                        </div>
+                        </button>
                         <div className="flex items-center gap-4 mt-2">
                             <button
                                 onClick={() => { setActiveTab('appearance'); setAppearanceSubTab('socials'); }}
@@ -1781,23 +1822,43 @@ const LinkEditor = memo(function LinkEditor({ links, setLinks, layoutType, setLa
                     </div>
                 </div>
 
-                <Reorder.Group
-                    axis="y"
-                    values={links}
-                    onReorder={setLinks}
-                    className="flex flex-col gap-4"
-                >
-                    {links.map((link) => (
-                        <ReorderLinkItem
-                            key={link.id}
-                            link={link}
-                            updateLink={updateLink}
-                            openLinkModal={openLinkModal}
-                            activeLinkLayoutDropdown={activeLinkLayoutDropdown}
-                            setActiveLinkLayoutDropdown={setActiveLinkLayoutDropdown}
-                        />
-                    ))}
-                </Reorder.Group>
+                {links.length === 0 ? (
+                    <div className="p-10 rounded-3xl bg-white/3 border border-dashed border-white/10 flex flex-col items-center justify-center text-center gap-4">
+                        <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+                            <Link2 size={22} />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <h3 className="text-sm font-bold text-white">No links yet</h3>
+                            <p className="text-xs text-white/60 max-w-xs">Add your first link to display it on your page.</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setAddModalOpen(true)}
+                            className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all active:scale-95"
+                        >
+                            <Plus size={16} />
+                            Add Link
+                        </button>
+                    </div>
+                ) : (
+                    <Reorder.Group
+                        axis="y"
+                        values={links}
+                        onReorder={setLinks}
+                        className="flex flex-col gap-4"
+                    >
+                        {links.map((link) => (
+                            <ReorderLinkItem
+                                key={link.id}
+                                link={link}
+                                updateLink={updateLink}
+                                openLinkModal={openLinkModal}
+                                activeLinkLayoutDropdown={activeLinkLayoutDropdown}
+                                setActiveLinkLayoutDropdown={setActiveLinkLayoutDropdown}
+                            />
+                        ))}
+                    </Reorder.Group>
+                )}
             </div>
 
             {/* Compact Footer Section */}
@@ -1952,7 +2013,13 @@ const AppearanceEditor = memo(function AppearanceEditor({ theme, setTheme, profi
             <div className="flex flex-col md:flex-row overflow-hidden h-full text-white">
                 {/* Main Content Area */}
                 <main className="flex-1 p-4 md:p-12 pb-24 md:pb-12 bg-[#0a0a0a] flex flex-col gap-8 md:gap-12 overflow-y-auto custom-scrollbar gpu-scroll">
-                    <>
+                    <Suspense fallback={
+                        <div className="flex flex-col gap-4 animate-pulse">
+                            <div className="h-8 w-40 rounded-xl bg-white/5" />
+                            <div className="h-32 w-full rounded-2xl bg-white/5" />
+                            <div className="h-32 w-full rounded-2xl bg-white/5" />
+                        </div>
+                    }>
 
                         {subTab === 'header' && (
                             <HeaderSettings
@@ -2019,7 +2086,7 @@ const AppearanceEditor = memo(function AppearanceEditor({ theme, setTheme, profi
                                 setTheme={setTheme}
                             />
                         )}
-                    </>
+                    </Suspense>
                 </main >
             </div >
             <ProfileImageModal
@@ -2040,6 +2107,18 @@ const AppearanceEditor = memo(function AppearanceEditor({ theme, setTheme, profi
 
 const SettingsEditor = memo(function SettingsEditor({ links, setLinks, profile, setProfile, theme, setTheme, socials, setSocials }) {
     const fileInputRef = useRef(null);
+    const [statusNotice, setStatusNotice] = useState(null);
+    const [suggestionText, setSuggestionText] = useState('');
+
+    const showNotice = useCallback((type, message) => {
+        setStatusNotice({ type, message });
+    }, []);
+
+    useEffect(() => {
+        if (!statusNotice) return;
+        const t = setTimeout(() => setStatusNotice(null), 4000);
+        return () => clearTimeout(t);
+    }, [statusNotice]);
 
     const exportConfig = () => {
         const config = { links, profile, theme, socials };
@@ -2050,31 +2129,66 @@ const SettingsEditor = memo(function SettingsEditor({ links, setLinks, profile, 
         document.body.appendChild(downloadAnchorNode);
         downloadAnchorNode.click();
         downloadAnchorNode.remove();
+        showNotice('success', 'Configuration exported as vlinktree_config.json.');
     };
 
     const importConfig = (e) => {
         const file = e.target.files[0];
         if (file) {
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = (ev) => {
                 try {
-                    const config = JSON.parse(e.target.result);
+                    const config = JSON.parse(ev.target.result);
                     if (config.links) setLinks(config.links);
                     if (config.profile) setProfile(config.profile);
                     if (config.theme) setTheme(config.theme);
                     if (config.socials) setSocials(config.socials);
-                    alert('Configuration imported successfully!');
+                    showNotice('success', 'Configuration imported.');
                 } catch (error) {
                     console.error('Error importing config:', error);
-                    alert('Error importing configuration. Invalid file format.');
+                    showNotice('error', 'Invalid configuration file. Please select a valid JSON export.');
                 }
             };
             reader.readAsText(file);
+            e.target.value = '';
         }
+    };
+
+    const handleSendSuggestion = () => {
+        const trimmed = suggestionText.trim();
+        if (!trimmed) {
+            showNotice('error', 'Please enter a suggestion before sending.');
+            return;
+        }
+        window.open(`mailto:alfarizd027@gmail.com?subject=Suggestion for VLink Builder&body=${encodeURIComponent(trimmed)}`);
+        setSuggestionText('');
+        showNotice('success', 'Mail client opened with your suggestion.');
     };
 
     return (
         <div className="max-w-4xl mx-auto flex flex-col gap-8 pb-24 md:pb-0">
+            {statusNotice && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className={`px-5 py-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 ${
+                        statusNotice.type === 'error'
+                            ? 'bg-red-500/10 border-red-500/30 text-red-300'
+                            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    }`}
+                >
+                    <span>{statusNotice.message}</span>
+                    <button
+                        type="button"
+                        onClick={() => setStatusNotice(null)}
+                        aria-label="Dismiss notification"
+                        className="p-1 rounded-lg hover:bg-white/10 transition-colors"
+                    >
+                        <X size={14} />
+                    </button>
+                </div>
+            )}
+
             <section className="p-12 rounded-[3rem] bg-linear-to-br from-purple-500/10 to-indigo-500/10 border border-white/5 flex flex-col items-center gap-8 text-center shadow-2xl">
                 <div className="w-20 h-20 rounded-3xl bg-purple-500 flex items-center justify-center shadow-2xl shadow-purple-500/20">
                     <Settings size={40} className="text-white" />
@@ -2085,6 +2199,7 @@ const SettingsEditor = memo(function SettingsEditor({ links, setLinks, profile, 
                 </div>
                 <div className="flex flex-wrap gap-4 justify-center mt-4">
                     <button
+                        type="button"
                         onClick={exportConfig}
                         className="px-8 py-4 rounded-2xl bg-white text-black font-black uppercase tracking-widest hover:bg-white/90 shadow-xl shadow-white/10 flex items-center gap-3 transition-transform active:scale-95"
                     >
@@ -2092,6 +2207,7 @@ const SettingsEditor = memo(function SettingsEditor({ links, setLinks, profile, 
                         Export Config
                     </button>
                     <button
+                        type="button"
                         onClick={() => fileInputRef.current?.click()}
                         className="px-8 py-4 rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase tracking-widest hover:bg-white/10 shadow-xl shadow-black/20 flex items-center gap-3 transition-transform active:scale-95"
                     >
@@ -2112,19 +2228,19 @@ const SettingsEditor = memo(function SettingsEditor({ links, setLinks, profile, 
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="p-8 rounded-[2rem] bg-white/3 border border-white/5 flex flex-col gap-4">
-                    <span className="text-xs font-black uppercase tracking-widest text-white/40">Statistics</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-white/55">Statistics</span>
                     <div className="text-2xl font-black">{links.length} ACTIVE LINKS</div>
                     <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
-                        <div className="h-full bg-purple-500 rounded-full" style={{ width: `${(links.length / 10) * 100}%` }}></div>
+                        <div className="h-full bg-purple-500 rounded-full transition-all duration-300" style={{ width: `${Math.min(100, (links.length / 10) * 100)}%` }}></div>
                     </div>
                 </div>
                 <div className="p-8 rounded-[2rem] bg-white/2 border border-white/5 flex flex-col gap-4">
-                    <span className="text-xs font-black uppercase tracking-widest text-white/40">System Status</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-white/55">System Status</span>
                     <div className="text-2xl font-black flex items-center gap-3">
                         <div className="w-3 h-3 rounded-full bg-green-500"></div>
                         ALL SYSTEMS GO
                     </div>
-                    <p className="text-[10px] text-white/40">VLink Builder 1.0 is running on local persistence.</p>
+                    <p className="text-[10px] text-white/55">VLink Builder 1.0 is running on local persistence.</p>
                 </div>
             </div>
 
@@ -2138,7 +2254,7 @@ const SettingsEditor = memo(function SettingsEditor({ links, setLinks, profile, 
                         </div>
                         <div>
                             <h3 className="text-lg font-bold text-white">Suggestion Box</h3>
-                            <p className="text-xs text-white/60">Help us improve VLink Builder</p>
+                            <p className="text-xs text-white/60">Help improve VLink Builder</p>
                         </div>
                     </div>
 
@@ -2147,16 +2263,14 @@ const SettingsEditor = memo(function SettingsEditor({ links, setLinks, profile, 
                         <textarea
                             id="suggestion-text"
                             name="suggestion-text"
+                            value={suggestionText}
+                            onChange={(e) => setSuggestionText(e.target.value)}
                             placeholder="Type your suggestion here..."
-                            className="w-full h-32 bg-black/20 border border-white/5 rounded-2xl p-4 text-sm text-white resize-none focus:outline-none focus:border-blue-500/30 transition-all placeholder:text-white/30"
+                            className="w-full h-32 bg-black/20 border border-white/5 rounded-2xl p-4 text-sm text-white resize-none focus:border-blue-500/30 transition-all placeholder:text-white/40"
                         ></textarea>
                         <button
-                            onClick={() => {
-                                const text = document.getElementById('suggestion-text').value;
-                                if (text) {
-                                    window.open(`mailto:alfarizd027@gmail.com?subject=Suggestion for VLink Builder&body=${encodeURIComponent(text)}`);
-                                }
-                            }}
+                            type="button"
+                            onClick={handleSendSuggestion}
                             className="py-3 rounded-xl bg-blue-500/10 text-blue-400 font-bold text-xs uppercase tracking-widest hover:bg-blue-500/20 transition-all"
                         >
                             Send Suggestion
@@ -2174,13 +2288,16 @@ const SettingsEditor = memo(function SettingsEditor({ links, setLinks, profile, 
                         </div>
                         <div>
                             <h3 className="text-lg font-bold text-white">Support Project</h3>
-                            <p className="text-xs text-white/60">Traktir creator es teh 🍵</p>
+                            <p className="text-xs text-white/60 flex items-center gap-1.5">
+                                <span>Traktir creator es teh</span>
+                                <Coffee size={13} className="text-yellow-400 shrink-0" />
+                            </p>
                         </div>
                     </div>
 
                     <div className="flex-1 flex flex-col justify-end gap-4 relative z-10">
                         <p className="text-sm text-white/60 leading-relaxed">
-                            If you find VLink Builder useful, consider supporting the development. Your support helps keep the project alive!
+                            If you find VLink Builder useful, consider supporting its development by rizddf.
                         </p>
                         <a
                             href="https://saweria.co/frd027"

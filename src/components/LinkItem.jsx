@@ -28,6 +28,7 @@ import {
     History, Timer, TimerReset, Hourglass, FileVideo, FileAudio, FileImage, Camera
 } from 'lucide-react';
 import TikTok from './TikTok';
+import { getContrastTextColor, isThemeLight } from '../utils/colorUtils';
 
 const ICON_MAP = {
     PanelLeft, Palette, Settings, LogOut, ExternalLink,
@@ -62,20 +63,28 @@ const ICON_MAP = {
 const NOISE_TEXTURE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`;
 
 const LinkItem = memo(function LinkItem({ link, i, layoutType, theme }) {
-    // ... rest of the component
+    const pageIsLight = isThemeLight(theme);
+    const adaptivePageText = pageIsLight ? '#0f172a' : '#ffffff';
+
     const getBackgroundAndBorder = () => {
-        // ... (unchanged)
         if (theme.btnStyle === 'glass') {
             return {
-                className: 'bg-white/5 backdrop-blur-md border border-white/10 shadow-lg',
-                style: { backgroundColor: theme.btnColor ? `${theme.btnColor}1A` : 'rgba(255,255,255,0.05)' }
+                className: pageIsLight
+                    ? 'bg-black/5 backdrop-blur-md border border-black/15 shadow-lg'
+                    : 'bg-white/10 backdrop-blur-md border border-white/15 shadow-lg',
+                style: {
+                    backgroundColor: theme.btnColor
+                        ? `${theme.btnColor}1A`
+                        : (pageIsLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.08)')
+                }
             };
         }
 
         if (theme.btnStyle === 'outline') {
+            const outlineColor = theme.btnColor || adaptivePageText;
             return {
                 className: 'bg-transparent border-2',
-                style: { borderColor: theme.btnColor || '#ffffff', color: theme.btnColor || '#ffffff' }
+                style: { borderColor: outlineColor, color: outlineColor }
             };
         }
 
@@ -120,13 +129,20 @@ const LinkItem = memo(function LinkItem({ link, i, layoutType, theme }) {
 
     const { className: bgClassName, style: bgStyle } = getBackgroundAndBorder();
 
+    const resolvedSolidTextColor = (() => {
+        if (theme.btnTextColor) return theme.btnTextColor;
+        if (theme.btnStyle === 'outline') return theme.btnColor || adaptivePageText;
+        if (theme.btnStyle === 'glass') return adaptivePageText;
+        return getContrastTextColor(theme.btnColor || '#ffffff');
+    })();
+
     const getTextStyle = () => {
         if (theme.btnStyle === 'outline') {
-            return { color: 'inherit' };
+            return { color: theme.btnTextColor || theme.btnColor || adaptivePageText };
         }
 
-        if (theme.btnTextColorType === 'solid') {
-            return { color: theme.btnTextColor || (theme.btnStyle === 'solid' ? '#000000' : '#ffffff') };
+        if (!theme.btnTextColorType || theme.btnTextColorType === 'solid') {
+            return { color: resolvedSolidTextColor };
         }
 
         const textGradient = theme.btnTextColorType === 'gradient'
@@ -236,7 +252,7 @@ const LinkItem = memo(function LinkItem({ link, i, layoutType, theme }) {
                         (layoutType === 'showcase' && i === 0) || layoutType === 'featured' ? 'w-14 h-14 rounded-2xl mr-4' :
                             'w-9 h-9 rounded-lg mr-3'
                         }`}
-                    style={{ color: theme.btnTextColorType === 'solid' ? theme.btnTextColor : '#ffffff' }}
+                    style={{ color: (!theme.btnTextColorType || theme.btnTextColorType === 'solid') ? resolvedSolidTextColor : adaptivePageText }}
                 >
                     <Icon size={layoutType === 'grid' ? 20 : (layoutType === 'showcase' && i === 0) || layoutType === 'featured' ? 28 : Math.max(16, (theme.btnHeight || 14) * 1.2)} />
                 </div>
@@ -379,8 +395,8 @@ const LinkItem = memo(function LinkItem({ link, i, layoutType, theme }) {
                 </div>
 
                 {layoutType !== 'grid' && (
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-white/5 group-hover:bg-white/10 transition-colors z-20 shrink-0">
-                        <ChevronRight size={layoutType === 'featured' ? 18 : Math.max(10, (theme.btnHeight || 14) * 0.75)} style={{ color: theme.btnTextColorType === 'solid' ? theme.btnTextColor : '#ffffff' }} className="opacity-40 group-hover:opacity-100 transition-opacity" />
+                    <div className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-colors z-20 shrink-0 ${pageIsLight ? 'bg-black/5 group-hover:bg-black/10' : 'bg-white/5 group-hover:bg-white/10'}`}>
+                        <ChevronRight size={layoutType === 'featured' ? 18 : Math.max(10, (theme.btnHeight || 14) * 0.75)} style={{ color: (!theme.btnTextColorType || theme.btnTextColorType === 'solid') ? resolvedSolidTextColor : adaptivePageText }} className="opacity-65 group-hover:opacity-100 transition-opacity" />
                     </div>
                 )}
             </a>

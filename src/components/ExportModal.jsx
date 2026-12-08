@@ -554,7 +554,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const initIcons = () => {
         if (window.lucide) {
             window.lucide.createIcons();
-            console.log('Icons initialized');
         } else {
             setTimeout(initIcons, 100);
         }
@@ -796,7 +795,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     ` : ``}
     
-    console.log('VLink Page Ready');
 });
 `;
 

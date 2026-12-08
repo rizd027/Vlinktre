@@ -7,6 +7,7 @@ import TikTok from './TikTok';
 import { PLATFORMS } from '../data/constants';
 import LinkItem from './LinkItem';
 import BackgroundEffects from './BackgroundEffects';
+import { getContrastTextColor, isThemeLight } from '../utils/colorUtils';
 
 const NOISE_TEXTURE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`;
 
@@ -204,6 +205,8 @@ const hexToRgba = (hex, opacity) => {
 
 const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previewDevice = 'mobile', setPreviewDevice, isEditorHidden, isMobileView, updateTheme }) => {
     const config = DEVICE_CONFIG[previewDevice] || DEVICE_CONFIG.mobile;
+    const pageIsLight = isThemeLight(theme);
+    const adaptivePageText = pageIsLight ? '#0f172a' : '#ffffff';
 
     return (
         <div className={`flex ${isMobileView || isEditorHidden ? 'flex-1 justify-center' : 'hidden xl:flex'} ${isMobileView ? 'overflow-hidden' : ''} ${!isMobileView && !isEditorHidden ? (previewDevice === 'mobile' ? 'w-[380px]' : (previewDevice === 'tablet' ? 'w-[520px]' : 'w-[750px]')) : ''} border-l border-white/5 flex-col items-center justify-center py-8 px-4 md:px-6 bg-transparent relative z-10 transition-all duration-500 ease-in-out`}>
@@ -689,8 +692,9 @@ const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previ
                                                                 platform === 'tiktok' ? TikTok :
                                                                     Mail;
                                             const pData = PLATFORMS.find(p => p.id === platform);
+                                            const brandColorClass = pData?.color === 'text-white' && pageIsLight ? 'text-slate-900' : (pData?.color || '');
                                             const color = theme.socialColorType === 'brand' && pData ? pData.color.replace('text-', '') :
-                                                theme.socialColorType === 'custom' ? theme.socialCustomColor : (theme.pageColor || '#ffffff');
+                                                theme.socialColorType === 'custom' ? theme.socialCustomColor : (theme.pageColor || adaptivePageText);
 
                                             const hoverClass = theme.socialHover === 'lift' ? 'hover:-translate-y-1' :
                                                 theme.socialHover === 'scale' ? 'hover:scale-110' :
@@ -708,7 +712,7 @@ const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previ
                                                         fontWeight: theme.socialTextWeight || 700,
                                                         animationDelay: `${index * 0.3}s`
                                                     }}
-                                                    className={`opacity-70 hover:opacity-100 transition-all duration-300 flex items-center gap-2 transform-gpu ${hoverClass} ${theme.socialColorType === 'brand' ? (pData?.color || '') : ''} ${theme.socialAnimation && theme.socialAnimation !== 'none' ? (theme.socialAnimation === 'sweep' ? 'animate-sweep' : `animate-${theme.socialAnimation}`) : ''}`}
+                                                    className={`opacity-80 hover:opacity-100 transition-all duration-300 flex items-center gap-2 transform-gpu ${hoverClass} ${theme.socialColorType === 'brand' ? brandColorClass : ''} ${theme.socialAnimation && theme.socialAnimation !== 'none' ? (theme.socialAnimation === 'sweep' ? 'animate-sweep' : `animate-${theme.socialAnimation}`) : ''}`}
                                                 >
                                                     <Icon size={theme.socialSize || 18} strokeWidth={2} />
                                                     {theme.socialStyle === 'icon-text' && (
@@ -735,7 +739,7 @@ const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previ
                                 {/* Social Icons - Bottom Position */}
                                 {theme.socialPosition === 'bottom' && (
                                     <div
-                                        className={`flex flex-wrap mt-auto pt-5 w-full border-t border-white/5 ${theme.socialAlignment === 'left' ? 'justify-start' : theme.socialAlignment === 'right' ? 'justify-end' : 'justify-center'}`}
+                                        className={`flex flex-wrap mt-auto pt-5 w-full border-t ${pageIsLight ? 'border-black/10' : 'border-white/10'} ${theme.socialAlignment === 'left' ? 'justify-start' : theme.socialAlignment === 'right' ? 'justify-end' : 'justify-center'}`}
                                         style={{
                                             gap: `${(theme.socialSpacing || 16) * 0.75}px`,
                                             marginTop: `${theme.socialMarginTop ?? 20}px`,
@@ -752,8 +756,9 @@ const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previ
                                                                 platform === 'tiktok' ? TikTok :
                                                                     Mail;
                                             const pData = PLATFORMS.find(p => p.id === platform);
+                                            const brandColorClass = pData?.color === 'text-white' && pageIsLight ? 'text-slate-900' : (pData?.color || '');
                                             const color = theme.socialColorType === 'brand' && pData ? pData.color.replace('text-', '') :
-                                                theme.socialColorType === 'custom' ? theme.socialCustomColor : (theme.pageColor || '#ffffff');
+                                                theme.socialColorType === 'custom' ? theme.socialCustomColor : (theme.pageColor || adaptivePageText);
 
                                             const hoverClass = theme.socialHover === 'lift' ? 'hover:-translate-y-1' :
                                                 theme.socialHover === 'scale' ? 'hover:scale-110' :
@@ -771,7 +776,7 @@ const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previ
                                                         fontWeight: theme.socialTextWeight || 700,
                                                         animationDelay: `${index * 0.3}s`
                                                     }}
-                                                    className={`opacity-70 hover:opacity-100 transition-all duration-300 flex items-center gap-2 transform-gpu ${hoverClass} ${theme.socialColorType === 'brand' ? (pData?.color || '') : ''} ${theme.socialAnimation && theme.socialAnimation !== 'none' ? (theme.socialAnimation === 'sweep' ? 'animate-sweep' : `animate-${theme.socialAnimation}`) : ''}`}
+                                                    className={`opacity-80 hover:opacity-100 transition-all duration-300 flex items-center gap-2 transform-gpu ${hoverClass} ${theme.socialColorType === 'brand' ? brandColorClass : ''} ${theme.socialAnimation && theme.socialAnimation !== 'none' ? (theme.socialAnimation === 'sweep' ? 'animate-sweep' : `animate-${theme.socialAnimation}`) : ''}`}
                                                 >
                                                     <Icon size={theme.socialSize || 20} strokeWidth={2} />
                                                     {theme.socialStyle === 'icon-text' && (
@@ -791,14 +796,20 @@ const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previ
                                         const getFooterBg = () => {
                                             if (theme.footerBtnStyle === 'glass') {
                                                 return {
-                                                    className: 'bg-white/5 backdrop-blur-md border border-white/10 shadow-lg',
-                                                    style: { backgroundColor: theme.footerBtnColor ? `${theme.footerBtnColor}1A` : 'rgba(255,255,255,0.05)' }
+                                                    className: pageIsLight
+                                                        ? 'bg-black/5 backdrop-blur-md border border-black/12 shadow-lg'
+                                                        : 'bg-white/8 backdrop-blur-md border border-white/15 shadow-lg',
+                                                    style: {
+                                                        backgroundColor: theme.footerBtnColor
+                                                            ? `${theme.footerBtnColor}1A`
+                                                            : (pageIsLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.06)')
+                                                    }
                                                 };
                                             }
                                             if (theme.footerBtnStyle === 'outline') {
                                                 return {
                                                     className: 'bg-transparent border-2',
-                                                    style: { borderColor: theme.footerBtnColor || '#ffffff' }
+                                                    style: { borderColor: theme.footerBtnColor || adaptivePageText }
                                                 };
                                             }
                                             let bgStyle = { backgroundColor: theme.footerBtnColor || '#ffffff' };
@@ -831,9 +842,14 @@ const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previ
                                                 fontSize: isDesc ? `${Math.max(10, (theme.footerFontSize || 12) * 0.9)}px` : `${theme.footerFontSize || 12}px`
                                             };
 
-                                            if (theme.footerBtnTextColorType === 'solid') {
-                                                const color = theme.footerBtnTextColor || (theme.footerBtnStyle === 'solid' ? '#000000' : '#ffffff');
-                                                return { ...baseStyle, color: isDesc ? color + '99' : color };
+                                            if (!theme.footerBtnTextColorType || theme.footerBtnTextColorType === 'solid') {
+                                                const defaultFooterText = theme.footerBtnStyle === 'solid'
+                                                    ? getContrastTextColor(theme.footerBtnColor || '#ffffff')
+                                                    : theme.footerBtnStyle === 'outline'
+                                                        ? (theme.footerBtnColor || adaptivePageText)
+                                                        : adaptivePageText;
+                                                const color = theme.footerBtnTextColor || defaultFooterText;
+                                                return { ...baseStyle, color, opacity: isDesc ? 0.8 : 1 };
                                             }
                                             const textGradient = theme.footerBtnTextColorType === 'gradient'
                                                 ? `linear-gradient(135deg, ${theme.footerBtnTextColorGradient1 || '#ffffff'}, ${theme.footerBtnTextColorGradient2 || '#cbd5e1'})`
@@ -928,10 +944,10 @@ const PreviewSection = memo(({ theme, profile, links, socials, layoutType, previ
                                     {/* Vlink Branding Preview - Minimalist */}
                                     {theme.showVlink && (
                                         <div className="flex flex-col items-center gap-2 mt-2">
-                                            <div className="h-px w-8 bg-white/5"></div>
-                                            <div className="flex items-center gap-1.5 opacity-30 hover:opacity-100 transition-opacity duration-300 cursor-default">
-                                                <span className="text-[10px] font-medium tracking-tight text-white/60">Made with</span>
-                                                <span className="text-[10px] font-bold text-white">Vlink.id x rizddf</span>
+                                            <div className={`h-px w-8 ${pageIsLight ? 'bg-black/15' : 'bg-white/15'}`}></div>
+                                            <div className="flex items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity duration-300 cursor-default">
+                                                <span className={`text-[10px] font-medium tracking-tight ${pageIsLight ? 'text-slate-700' : 'text-white/70'}`}>Made with</span>
+                                                <span className={`text-[10px] font-bold ${pageIsLight ? 'text-slate-900' : 'text-white'}`}>Vlink.id x rizddf</span>
                                             </div>
                                         </div>
                                     )}
